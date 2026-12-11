@@ -1,67 +1,72 @@
-# Weight Space Labs `Theta-200M` 实证体检：用 `Muon-on-z` 在双数据集打穿全扫最优 `Adam`，以及 `Raw Muon` 边界与 BF16 精修悖论
+# 在 `Theta-200M` 的潜空间里换用 Muon
 
-> [English](README.md) | [中文说明](README_ZH.md)
+> [English](README.md) | [中文](README_ZH.md)
 
-Weight Space Labs 刚开源了首个权重空间基础模型 [`Theta-200M`](https://weightspacelabs.ai/theta/)（2026 年 12 月 8 日发布），官方在潜空间优化和 10 步精修里全部使用了 `Adam`。我们在**原生 BF16 NVIDIA L4** 上做了严格控变量的多随机种子实测（同种子完全相同的初始权重 $w_0$ 与批次流），得到三条干净、可直接复现的实证结论：
+Weight Space Labs 前两天开源了 [`Theta-200M`](https://github.com/weightspacelabs/theta)。它把神经网络的权重编码成潜变量 `z`，训练时直接对 `z` 做梯度下降，再每步解码回模型权重。
 
-![Weight Space Labs Theta-200M: 5-Seed Muon-on-z 与全扫 Adam LR 对照](figures/fig_theta_muon.png)
+在官方的 CIFAR-10 示例 `notebooks/train.ipynb` 里，`SmallCNN` 被编码成形状为 `(126, 128)` 的二维张量（`126` 个 token，潜维度 `128`），默认用 `Adam(lr=0.03)` 训练。既然 `z` 本身是个二维矩阵，我们试了一下把 `Adam` 换成 [`Muon`](muon_on_theta.py)（`lr=0.08`, `momentum=0.95`，保留官方前 1,500 步的超球面归一化）。
 
----
+![Theta-200M 上 Muon 与 Adam 的对比](figures/fig_theta_muon.png)
 
-## 发现一：把 `Muon` 直接用进 Theta 的 2D 潜矩阵 `z`，在双数据集上打穿全扫最优 `Adam`
+## 1. 潜空间训练结果（`Muon` vs. `Adam`）
 
-官方 `notebooks/train.ipynb` 里，`SmallCNN` 编码后的潜变量 `z` 是一个 **`(126, 128)` 的 2D 矩阵**（`N_tokens × d_latent`），官方直接用 `Adam(lr=0.03)` 优化。把它换成 40 行零依赖的 2D 正交化 **Muon** 更新（[`muon_on_theta.py`](muon_on_theta.py)，`lr=0.08`, `momentum=0.95`, `wd=0`，保持完全相同的 `shell=1500` 超球壳投影）：
+所有实验均在单张 NVIDIA L4（`bfloat16`）上运行，每个随机种子下各方法共用同一套初始权重与数据顺序。
 
-### 1. CIFAR-10 `SmallCNN` 5 种子实测（`2001–2005`，3,500 步，L4 BF16）
-| 方法（同初始权重 & 同数据流） | 达 66% 命中 | 达 66% 中位步数 | 5 种子最高精度（均值 ± 标准差） |
+### CIFAR-10（`SmallCNN`，5 个种子 `2001–2005`，3,500 步）
+
+| 方法 | 达到 66% | 达 66% 中位步数 | 最高测试准确率（均值 ± 标准差） |
 | :--- | :---: | :---: | :---: |
-| `Raw Adam (lr=3e-3)` *(官方基线)* | 0/5 | >3,500 | `59.28% ± 0.48%` |
-| `Theta-200M + Adam (lr=0.03)` *(官方配方)* | 4/5 | 3,350 *(仅计 4 命中)* | `66.32% ± 0.59%` |
-| **`Theta-200M + Muon-on-z (lr=0.08)` *(本文)*** | **5/5** | **2,100（少 1.60× 步）** | **`68.95% ± 0.42%`（+2.63%，方差降 29%）** |
-| **`Raw Muon (lr=0.02, wd=0.01)` *(直接权重空间)*** | **5/5** | **900（少 3.72× 步）** | **`71.40% ± 0.25%`** |
-| `接力: Theta+Muon-on-z(300) → Raw Muon` | 5/5 | 1,300 | `70.49% ± 0.42%` |
+| `Raw Adam (lr=3e-3)` *(官方对照基线)* | 0/5 | >3,500 | `59.28% ± 0.48%` |
+| `Theta-200M + Adam (lr=0.03)` *(官方写法)* | 4/5 | 3,350 | `66.32% ± 0.59%` |
+| **`Theta-200M + Muon (lr=0.08)`** | **5/5** | **2,100** | **`68.95% ± 0.42%`** |
+| `Raw Muon (lr=0.02, wd=0.01)` *(直接训原权重)* | 5/5 | 900 | `71.40% ± 0.25%` |
+| `Theta + Muon (前 300 步) → Raw Muon` | 5/5 | 1,300 | `70.49% ± 0.42%` |
 
-### 2. 排混杂检验：是不是官方 `Adam(0.03)` 没调好？（不是！）
-在 3 种子（`2001–2003`）上扫遍 `Adam lr ∈ {0.01, 0.03, 0.06, 0.10}`（[`results/theta_confounders_verified.json`](results/theta_confounders_verified.json)）：
-- `Adam(0.01)`：`61.36% ± 0.69%`（0/3 达 66%）
-- `Adam(0.03)` *(官方，确实是 Adam 精确峰顶)*：**`66.29% ± 0.16%`**（3/3，中位 3,300 步）
-- `Adam(0.06)`：`65.85% ± 0.71%`（开始退化）
-- `Adam(0.10)`：`28.51% ± 21.76%`（崩盘）
-- **`Muon-on-z(0.08)`**：**`69.54% ± 0.29%`**（3/3，中位 **2,000 步**，**比任意 LR 的 Adam 高 `+3.25%`，少 `1.65×` 步**！）
+为了确认是不是 `Adam(lr=0.03)` 学习率没调到位，我们在种子 `2001–2003` 上测了 `Adam` 的四档学习率 `{0.01, 0.03, 0.06, 0.10}`（[`results/theta_confounders_verified.json`](results/theta_confounders_verified.json)）：
 
-### 3. 跨数据集复现：`Fashion-MNIST-RGB`（3 种子 `2001–2003`，2,000 步，L4 BF16）
-重跑同一套 `Adam` LR 全扫（[`results/theta_fmnist_verified.json`](results/theta_fmnist_verified.json)）：
-| 方法（`Fashion-MNIST-RGB`, 3 种子） | 达 82% 中位步数 | 3 种子最高精度（均值 ± 标准差） |
+| `z` 上的优化器（CIFAR-10，3 种子） | 达到 66% | 达 66% 中位步数 | 最高测试准确率（均值 ± 标准差） |
+| :--- | :---: | :---: | :---: |
+| `Theta + Adam (lr=0.01)` | 0/3 | >3,500 | `61.36% ± 0.69%` |
+| `Theta + Adam (lr=0.03)` *(Adam 最优档)* | 3/3 | 3,300 | `66.29% ± 0.16%` |
+| `Theta + Adam (lr=0.06)` | 1/3 | 3,300 | `65.85% ± 0.71%` |
+| `Theta + Adam (lr=0.10)` | 0/3 | >3,500 | `28.51% ± 21.76%` |
+| **`Theta + Muon (lr=0.08)`** | **3/3** | **2,000** | **`69.54% ± 0.29%`** |
+
+`0.03` 确实是 `Adam` 在这个任务上的最佳学习率，调大到 `0.06` 开始掉点，`0.10` 直接发散。换成 `Muon` 后准确率高出约 `3.25` 个百分点，达到 66% 的步数从 3,300 降到 2,000。
+
+### Fashion-MNIST（`SmallCNN`，3 个种子 `2001–2003`，2,000 步）
+
+在转成三通道 32×32 的 Fashion-MNIST 上重跑同样测试（[`results/theta_fmnist_verified.json`](results/theta_fmnist_verified.json)），趋势一致：
+
+| 方法 | 达 82% 中位步数 | 最高测试准确率（均值 ± 标准差） |
 | :--- | :---: | :---: |
 | `Raw Adam (lr=3e-3)` | 1,600 | `83.30% ± 0.76%` |
-| `Theta-200M + Adam (lr=0.01)` | 1,400 | `84.28% ± 0.33%` |
-| `Theta-200M + Adam (lr=0.03)` *(再次是 Adam 精确峰顶)* | 700 | `86.52% ± 0.44%` |
-| `Theta-200M + Adam (lr=0.06)` *(开始退化)* | 800 | `85.66% ± 0.20%` |
-| **`Theta-200M + Muon-on-z (lr=0.08)` *(本文)*** | **400（少 1.75× 步）** | **`88.31% ± 0.21%`（+1.79%，方差降 52%）** |
-| `Raw Muon (lr=0.02, wd=0.01)` *(直接权重空间)* | 300（少 2.33× 步） | `89.08% ± 0.22%` |
+| `Theta + Adam (lr=0.01)` | 1,400 | `84.28% ± 0.33%` |
+| `Theta + Adam (lr=0.03)` *(Adam 最优档)* | 700 | `86.52% ± 0.44%` |
+| `Theta + Adam (lr=0.06)` | 800 | `85.66% ± 0.20%` |
+| **`Theta + Muon (lr=0.08)`** | **400** | **`88.31% ± 0.21%`** |
+| `Raw Muon (lr=0.02, wd=0.01)` *(直接训原权重)* | 300 | `89.08% ± 0.22%` |
 
----
+## 2. 顺手测到的三个细节
 
-## 发现二：诚实边界核查与 `to_state_dict` 耗时剖分
+1. **全量数据从头训小模型，直接用 Muon 训原权重仍然更快。** 官方 notebook 拿 `Theta + Adam` 和 `Raw Adam(3e-3)` 比。如果直接在原权重空间跑 `Muon(lr=0.02)`，CIFAR-10 只要 **900 步**就能到 66%（最高 `71.40%`），比 `Theta + Muon`（2,100 步）和 `Theta + Adam`（3,350 步）都快，而且不需要每步跑一次 200M 解码器。
+2. **官方解码循环里有 28% 时间花在 CPU 往返上。** 在 L4 上测单步解码耗时共 `17.6 ms`，其中 `pipeline.model.decode` 在 GPU 上前向占 `12.73 ms`（`72.4%`），而 `to_state_dict` 把张量拷回 CPU 拼字典再拷回 GPU 占了 `4.86 ms`（`27.6%`）。如果把这一步改成留在 GPU 上处理，单步能省掉约四分之一时间。
+3. **10 步 `ViT-S` 权重重建任务上，`Muon` 的 MSE 更低但分类准确率反而更差。** 在官方 `eval-zoo-vit-cifar10`（`model_00`，原模型 `85.11%`，0 步直接解码 `39.64%`，不用任何训练图片，只做 10 步权重重建，[`results/theta_vit_bf16_verified.json`](results/theta_vit_bf16_verified.json)）上：
+   - `Adam(lr=0.05)`：`MSE = 0.2451`，**`Top-1 = 59.58%`**
+   - `Muon(lr=0.50)`：**`MSE = 0.2335`（误差低 4.8%）**，`Top-1 = 56.42%`（**准确率低 3.16%**）
 
-- **硬件无关口径**：在数据充足的 CIFAR-10 `SmallCNN` 上，直接在权重空间跑 `Raw Muon` 只需 **3.72× 更少步数**（`900` vs `3,350`）且精度上限高 **`+5.08%`**（`71.40%` vs `66.32%`）；在 `Fashion-MNIST-RGB` 上同样少 `2.33×` 步（`300` vs `700`）且上限更高（`89.08%` vs `86.52%`）。这说明 `Theta` 的真正护城河在于**零数据权重精修、少样本先验与权重编辑**，而非数据充足时的从零训练。
-- **工程优化建议（L4 BF16 单步微剖分）**：`train.ipynb` 单步前向中，GPU Transformer 解码占 **`12.73 ms`（72.4%）**，而官方 `to_state_dict` 的 CPU↔GPU 往返竟占 **`4.86 ms`（27.6%）**！把反分词留在 GPU 上并配合 `torch.compile`，能白捡近 28% 提速。
+   同一个 2,048 维窗口里既有大矩阵（Attention/MLP），也有 LayerNorm 和 bias 这类数值很小却很敏感的参数，只压整体的无加权 MSE 并不能保证分类精度同步提高。
 
----
-
-## 发现三：原生 BF16 下 10 步 `ViT-S` 精修的「MSE vs Top-1」悖论
-
-在官方未见模型 `weightspacelabs/eval-zoo-vit-cifar10`（`model_00`，原精度 `85.11%`，0 步解码 `39.64%`，50 个窗口，零训练数据，**原生 L4 BF16**，[`results/theta_vit_bf16_verified.json`](results/theta_vit_bf16_verified.json)）：
-- 官方 `WindowMSE + Adam(0.05)`：`win_mse = 0.24513`，**`Top-1 = 59.58%`**
-- `WindowMSE + Muon-on-z(0.50)`：**`win_mse = 0.23345`（重建 MSE 降 `-4.8%`！）**，但 **`Top-1 = 56.42%`（反而跌 `-3.16%`！）**
-
-说明 10 步无加权权重 MSE 越低并不等价于功能精度恢复越好。
-
----
-
-## 3 分钟单卡一键复现
+## 复现命令
 
 ```bash
 pip install wsl-theta datasets safetensors
 python reproduce_theta_muon.py --seed 2001
 ```
+
+### 文件说明
+- [`muon_on_theta.py`](muon_on_theta.py) — 40 行 `MuonLatentOptimizer`
+- [`reproduce_theta_muon.py`](reproduce_theta_muon.py) — 单种子 CIFAR-10 快速复现脚本（单卡约 3 分钟）
+- [`verify_theta_5seed.py`](verify_theta_5seed.py) — CIFAR-10 五种子完整脚本
+- [`verify_theta_fmnist.py`](verify_theta_fmnist.py) — Fashion-MNIST 三种子脚本
+- [`results/`](results/) — L4 BF16 原始实验结果 JSON
