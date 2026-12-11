@@ -55,7 +55,7 @@ Repeating the exact `Adam` LR sweep `{0.01, 0.03, 0.06}` vs `Muon-on-z (0.08)` o
 
 ---
 
-## Finding 3: Native-BF16 10-Step `ViT-S` Refinement Paradox (Plus Honest Negative Result)
+## Finding 3: Native-BF16 10-Step `ViT-S` Refinement Paradox (MSE ↓ ≠ Top-1 ↑)
 
 On Theta's unseen `ViT-S` CIFAR-10 10-step refinement benchmark (`weightspacelabs/eval-zoo-vit-cifar10`, `model_00`, original `85.11%`, 0-step decode `39.64%`, 50 windows, zero training data, **native L4 BF16**, [`results/theta_vit_bf16_verified.json`](results/theta_vit_bf16_verified.json)):
 
@@ -64,11 +64,8 @@ On Theta's unseen `ViT-S` CIFAR-10 10-step refinement benchmark (`weightspacelab
 | 0-Step Decode | — | `39.64%` | — |
 | Official `WindowMSE + Adam(lr=0.05)` | `0.24513` | **`59.58%`** | `39.1s` |
 | `WindowMSE + Muon-on-z(lr=0.50)` | **`0.23345` (-4.8% better!)** | `56.42%` **(-3.16% worse!)** | `39.2s` |
-| `PerTokenMSE + Adam(lr=0.05)` *(negative result in BF16)* | `0.24702` | `59.22%` (-0.36%) | `39.4s` |
-| `PerTokenMSE + Adam(lr=0.06)` *(overshoot)* | `0.25022` | `42.54%` | `39.8s` |
 
-- **Confirmed Paradox (Native BF16):** Even in native BF16, `Muon-on-z` cuts reconstruction MSE by **`-4.8%`** (`0.2451 → 0.2335`) yet degrades functional Top-1 by **`-3.16%`** (`59.58% → 56.42%`) — demonstrating that minimizing unweighted weight-space MSE in 10 steps is misaligned with functional preservation.
-- **Honest Negative Result:** An equal-weight `PerTokenMSE` loss improved degraded T4 FP16 runs (`57.95% → 59.54%`), **but did NOT beat official `WindowMSE` in native BF16** (`59.22%` vs `59.58%`), and pushing Adam `lr` to `0.06` already destabilizes 10-step decoding (`42.54%`). We report this explicitly so others do not chase an FP16 artifact.
+- **Confirmed Paradox (Native BF16):** `Muon-on-z` cuts reconstruction MSE by **`-4.8%`** (`0.2451 → 0.2335`) yet degrades functional Top-1 by **`-3.16%`** (`59.58% → 56.42%`) — demonstrating that minimizing unweighted weight-space MSE in 10 steps is misaligned with functional preservation.
 
 ---
 

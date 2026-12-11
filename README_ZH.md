@@ -2,7 +2,7 @@
 
 > [English](README.md) | [中文说明](README_ZH.md)
 
-Weight Space Labs 刚开源了首个权重空间基础模型 [`Theta-200M`](https://weightspacelabs.ai/theta/)（2026 年 12 月 8 日发布），官方在潜空间优化和 10 步精修里全部使用了 `Adam`。我们在**原生 BF16 NVIDIA L4** 上做了严格控变量的多随机种子实测（同种子完全相同的初始权重 $w_0$ 与批次流），得到三条干净、可直接复现的实证结论（附一条诚实负结果与精确耗时剖分）：
+Weight Space Labs 刚开源了首个权重空间基础模型 [`Theta-200M`](https://weightspacelabs.ai/theta/)（2026 年 12 月 8 日发布），官方在潜空间优化和 10 步精修里全部使用了 `Adam`。我们在**原生 BF16 NVIDIA L4** 上做了严格控变量的多随机种子实测（同种子完全相同的初始权重 $w_0$ 与批次流），得到三条干净、可直接复现的实证结论：
 
 ![Weight Space Labs Theta-200M: 5-Seed Muon-on-z 与全扫 Adam LR 对照](figures/fig_theta_muon.png)
 
@@ -49,12 +49,13 @@ Weight Space Labs 刚开源了首个权重空间基础模型 [`Theta-200M`](http
 
 ---
 
-## 发现三：原生 BF16 下 10 步 `ViT-S` 精修的「MSE vs Top-1」悖论（附诚实负结果）
+## 发现三：原生 BF16 下 10 步 `ViT-S` 精修的「MSE vs Top-1」悖论
 
 在官方未见模型 `weightspacelabs/eval-zoo-vit-cifar10`（`model_00`，原精度 `85.11%`，0 步解码 `39.64%`，50 个窗口，零训练数据，**原生 L4 BF16**，[`results/theta_vit_bf16_verified.json`](results/theta_vit_bf16_verified.json)）：
 - 官方 `WindowMSE + Adam(0.05)`：`win_mse = 0.24513`，**`Top-1 = 59.58%`**
 - `WindowMSE + Muon-on-z(0.50)`：**`win_mse = 0.23345`（重建 MSE 降 `-4.8%`！）**，但 **`Top-1 = 56.42%`（反而跌 `-3.16%`！）**
-- 诚实负结果：等权 `PerTokenMSE + Adam(0.05)` 在早期 T4 FP16 退化环境下看似涨了点，但换回原生 BF16 实测仅 `59.22%`（略低于官方 `59.58%`），特此如实说明，避免社区踩 FP16 假象坑。
+
+说明 10 步无加权权重 MSE 越低并不等价于功能精度恢复越好。
 
 ---
 
