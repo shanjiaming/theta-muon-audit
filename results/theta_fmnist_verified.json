@@ -1,0 +1,175 @@
+{
+  "dataset": "Fashion-MNIST-RGB",
+  "seeds": [
+    2001,
+    2002,
+    2003
+  ],
+  "max_steps": 2000,
+  "summary": {
+    "raw_adam": {
+      "best_mean": 83.3,
+      "best_std": 0.76,
+      "bests": [
+        84.36,
+        82.65,
+        82.88
+      ],
+      "hit82": "3/3",
+      "s82_median": 1600
+    },
+    "raw_muon": {
+      "best_mean": 89.08,
+      "best_std": 0.22,
+      "bests": [
+        89.19,
+        89.27,
+        88.77
+      ],
+      "hit82": "3/3",
+      "s82_median": 300
+    },
+    "theta_adam_0.01": {
+      "best_mean": 84.28,
+      "best_std": 0.33,
+      "bests": [
+        84.68,
+        84.29,
+        83.87
+      ],
+      "hit82": "3/3",
+      "s82_median": 1400
+    },
+    "theta_adam_0.03": {
+      "best_mean": 86.52,
+      "best_std": 0.44,
+      "bests": [
+        86.85,
+        86.81,
+        85.9
+      ],
+      "hit82": "3/3",
+      "s82_median": 700
+    },
+    "theta_adam_0.06": {
+      "best_mean": 85.66,
+      "best_std": 0.2,
+      "bests": [
+        85.48,
+        85.57,
+        85.94
+      ],
+      "hit82": "3/3",
+      "s82_median": 800
+    },
+    "theta_muonz_0.08": {
+      "best_mean": 88.31,
+      "best_std": 0.21,
+      "bests": [
+        88.02,
+        88.53,
+        88.38
+      ],
+      "hit82": "3/3",
+      "s82_median": 400
+    }
+  },
+  "runs": {
+    "2001": {
+      "raw_adam": {
+        "s82": 1400,
+        "best": 84.36,
+        "wall": 5.6
+      },
+      "raw_muon": {
+        "s82": 300,
+        "best": 89.19,
+        "wall": 11.9
+      },
+      "theta_adam_0.01": {
+        "s82": 1400,
+        "best": 84.68,
+        "wall": 65.1
+      },
+      "theta_adam_0.03": {
+        "s82": 700,
+        "best": 86.85,
+        "wall": 65.0
+      },
+      "theta_adam_0.06": {
+        "s82": 700,
+        "best": 85.48,
+        "wall": 65.0
+      },
+      "theta_muonz_0.08": {
+        "s82": 400,
+        "best": 88.02,
+        "wall": 65.8
+      }
+    },
+    "2002": {
+      "raw_adam": {
+        "s82": 1600,
+        "best": 82.65,
+        "wall": 4.6
+      },
+      "raw_muon": {
+        "s82": 300,
+        "best": 89.27,
+        "wall": 11.8
+      },
+      "theta_adam_0.01": {
+        "s82": 1100,
+        "best": 84.29,
+        "wall": 65.1
+      },
+      "theta_adam_0.03": {
+        "s82": 800,
+        "best": 86.81,
+        "wall": 65.4
+      },
+      "theta_adam_0.06": {
+        "s82": 900,
+        "best": 85.57,
+        "wall": 64.5
+      },
+      "theta_muonz_0.08": {
+        "s82": 400,
+        "best": 88.53,
+        "wall": 66.1
+      }
+    },
+    "2003": {
+      "raw_adam": {
+        "s82": 1700,
+        "best": 82.88,
+        "wall": 4.4
+      },
+      "raw_muon": {
+        "s82": 300,
+        "best": 88.77,
+        "wall": 11.8
+      },
+      "theta_adam_0.01": {
+        "s82": 1600,
+        "best": 83.87,
+        "wall": 64.8
+      },
+      "theta_adam_0.03": {
+        "s82": 600,
+        "best": 85.9,
+        "wall": 65.2
+      },
+      "theta_adam_0.06": {
+        "s82": 800,
+        "best": 85.94,
+        "wall": 65.6
+      },
+      "theta_muonz_0.08": {
+        "s82": 500,
+        "best": 88.38,
+        "wall": 66.4
+      }
+    }
+  }
+}

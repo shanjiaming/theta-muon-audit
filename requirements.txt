@@ -1,0 +1,5 @@
+wsl-theta
+datasets
+safetensors
+torch
+numpy

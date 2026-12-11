@@ -1,0 +1,32 @@
+{
+  "dtype": "bfloat16",
+  "gpu": "NVIDIA L4",
+  "orig_acc": 85.11,
+  "base_acc": 39.64,
+  "results": [
+    {
+      "name": "1. Official WindowMSE + Adam(0.05)",
+      "acc": 59.58,
+      "win_mse": 0.24513,
+      "wall_s": 39.1
+    },
+    {
+      "name": "2. WindowMSE + Muon-on-z(0.50)",
+      "acc": 56.42,
+      "win_mse": 0.23345,
+      "wall_s": 39.2
+    },
+    {
+      "name": "3. PerTokenMSE + Adam(0.05)",
+      "acc": 59.22,
+      "win_mse": 0.24702,
+      "wall_s": 39.4
+    },
+    {
+      "name": "4. PerTokenMSE + Adam(0.06)",
+      "acc": 42.54,
+      "win_mse": 0.25022,
+      "wall_s": 39.8
+    }
+  ]
+}
